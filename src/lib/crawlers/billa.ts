@@ -19,7 +19,7 @@ interface BillaProduct {
   images?: string[];
   parentCategories?: { name: string }[][];
   /** Amounts are in euro cents. `crossed` is the regular price when `regular` carries a promotion. */
-  price?: { crossed?: number; regular?: BillaPriceTier; standard?: BillaPriceTier };
+  price?: { crossed?: number; regular?: BillaPriceTier; standard?: BillaPriceTier; /** Clubkarta price. */ loyalty?: BillaPriceTier };
 }
 
 /** Monday and Sunday (ISO dates) of an ISO week. */
@@ -55,6 +55,7 @@ function toProduct(item: BillaProduct): RawProduct | null {
     packText: item.amount && item.volumeLabelShort ? `${item.amount} ${item.volumeLabelShort}` : null,
     price: shelf / 100,
     dealPrice: isDeal ? current / 100 : null,
+    cardPrice: typeof item.price?.loyalty?.value === 'number' ? item.price.loyalty.value / 100 : null,
     validFrom: span?.[0] ?? null,
     validTo: span?.[1] ?? null,
     category,

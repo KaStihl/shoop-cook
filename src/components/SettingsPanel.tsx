@@ -15,7 +15,7 @@ interface Props {
 }
 
 const DIETS: [Diet, string][] = [['all', 'Všetko'], ['pescatarian', 'Bez mäsa, s rybou'], ['vegetarian', 'Vegetariánska'], ['vegan', 'Vegánska']];
-const DEAL_MODES: [DealMode, string][] = [['off', 'Nezohľadniť'], ['prefer', 'Uprednostniť'], ['only', 'Len akcie']];
+const DEAL_MODES: [DealMode, string][] = [['off', 'Nezohľadňovať'], ['prefer', 'Uprednostniť'], ['only', 'Len akcie']];
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return <button type="button" aria-pressed={on} onClick={onClick} className={`chip ${on ? 'chip-on' : ''}`}>{children}</button>;
@@ -170,6 +170,7 @@ export function SettingsPanel({ settings, onChange, ingredients, recipes = [], b
             </label>
           )}
           {settings.dealMode === 'only' && <p className="mt-2 text-xs text-stone-500">Každé jedlo obsahuje aspoň jednu surovinu v akcii.</p>}
+          {settings.dealMode === 'off' && <p className="mt-2 text-xs text-stone-500">Jedlá sa vyberajú bez ohľadu na akcie; košík aj tak nakúpi najlacnejšie. Skutočný vývoj cien nájdete v časti Akcie.</p>}
         </Section>
 
         <Section title="Mám doma (nekupovať)">

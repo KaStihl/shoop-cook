@@ -33,8 +33,10 @@ export function sanitizeSettings(raw: unknown): Settings {
     pantry: Array.isArray(s.pantry) ? s.pantry.filter((p): p is string => typeof p === 'string').slice(0, 200) : d.pantry,
     stores: subset(s.stores, STORES, d.stores),
     cartMode: oneOf(s.cartMode, ['split', 'single'] as const, d.cartMode),
-    dealMode: oneOf(s.dealMode, ['off', 'prefer', 'only'] as const, d.dealMode),
+    // Plans no longer chase deals unless the user turns it on again (deals have their own tab with real price trends).
+    dealMode: Number(s.version) >= 2 ? oneOf(s.dealMode, ['off', 'prefer', 'only'] as const, d.dealMode) : 'off',
     dealWeight: clamp(s.dealWeight, 0, 1, d.dealWeight),
+    version: d.version,
     // At least one source must stay on; an empty choice falls back to all of them.
     origins: ((o) => (o.length ? o : [...d.origins]))(subset(s.origins, ORIGINS, d.origins)),
   };

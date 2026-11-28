@@ -35,6 +35,8 @@ export const products = sqliteTable('products', {
   loose: integer('loose', { mode: 'boolean' }).notNull().default(false),
   price: real('price').notNull(),
   dealPrice: real('deal_price'),
+  /** Price with the store's loyalty card (Billa Clubkarta, Lidl Plus), when it is lower. */
+  cardPrice: real('card_price'),
   unitPrice: real('unit_price'),
   validFrom: text('valid_from'),
   validTo: text('valid_to'),
@@ -51,6 +53,8 @@ export const priceHistory = sqliteTable('price_history', {
   productId: integer('product_id').notNull(),
   price: real('price').notNull(),
   dealPrice: real('deal_price'),
+  /** Price with the store's loyalty card (Billa Clubkarta, Lidl Plus), when it is lower. */
+  cardPrice: real('card_price'),
   recordedAt: text('recorded_at').notNull(),
 });
 

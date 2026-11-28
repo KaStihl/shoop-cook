@@ -14,6 +14,8 @@ export interface RawProduct {
   price: number;
   /** Discounted price when the product is on a deal. */
   dealPrice?: number | null;
+  /** Price with the store's loyalty card, when the store shows one. */
+  cardPrice?: number | null;
   validFrom?: string | null;
   validTo?: string | null;
   category?: string | null;
@@ -41,6 +43,7 @@ export function upsertProducts(items: RawProduct[], scrapedAt = new Date().toISO
       const pack = parsePack(item.packText, name);
       const dealPrice = item.dealPrice && item.dealPrice < item.price ? round2(item.dealPrice) : null;
       const effective = dealPrice ?? item.price;
+      const cardPrice = item.cardPrice && item.cardPrice < effective ? round2(item.cardPrice) : null;
       const existing = tx.select().from(schema.products).where(eq(schema.products.key, key)).get();
       const keepMapping = existing && (existing.mappingSource === 'llm' || existing.mappingSource === 'manual');
       const ruleId = keepMapping ? null : mapByRules(name);
@@ -58,6 +61,7 @@ export function upsertProducts(items: RawProduct[], scrapedAt = new Date().toISO
         loose: pack.loose,
         price: round2(item.price),
         dealPrice,
+        cardPrice,
         unitPrice: pack.qty && pack.unit !== 'ks' ? round2((effective / pack.qty) * 1000) : null,
         validFrom: item.validFrom?.slice(0, 10) || null,
         validTo: item.validTo?.slice(0, 10) || null,
@@ -71,13 +75,13 @@ export function upsertProducts(items: RawProduct[], scrapedAt = new Date().toISO
       result.total++;
       if (!existing) {
         const inserted = tx.insert(schema.products).values(row).returning({ id: schema.products.id }).get();
-        tx.insert(schema.priceHistory).values({ productId: inserted.id, price: row.price, dealPrice, recordedAt: scrapedAt }).run();
+        tx.insert(schema.priceHistory).values({ productId: inserted.id, price: row.price, dealPrice, cardPrice, recordedAt: scrapedAt }).run();
         result.created++;
         continue;
       }
       tx.update(schema.products).set(row).where(eq(schema.products.id, existing.id)).run();
-      if (existing.price !== row.price || existing.dealPrice !== dealPrice) {
-        tx.insert(schema.priceHistory).values({ productId: existing.id, price: row.price, dealPrice, recordedAt: scrapedAt }).run();
+      if (existing.price !== row.price || existing.dealPrice !== dealPrice || existing.cardPrice !== cardPrice) {
+        tx.insert(schema.priceHistory).values({ productId: existing.id, price: row.price, dealPrice, cardPrice, recordedAt: scrapedAt }).run();
         result.changed++;
       }
     }

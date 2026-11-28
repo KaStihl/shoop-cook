@@ -1,10 +1,11 @@
 import { buildCatalog, type Catalog, type IngredientRow, type ProductRow } from './catalog-core';
 import { parseIngredientLines } from './ingredients';
 import { planWith } from './planner-core';
+import { dealBoard, type DealRow, type DealsResponse } from './price-trend';
 import { extrasNote, libraryFrom, ownIngredients, prepareRecipe, toListItems, usable, type OwnRecipeInput, type RecipeRow } from './recipe-core';
 import { sanitizeSettings } from './settings';
 import { norm, today } from './strings';
-import { STORES, type DealItem, type Freshness, type MetaResponse, type PlanRequest, type RecipeKind, type Store } from './types';
+import { STORES, type Freshness, type MetaResponse, type PlanRequest, type RecipeKind, type Store } from './types';
 
 /** Shape of public/data/catalog.json written by scripts/export-static.ts. */
 export interface StaticCatalog {
@@ -15,17 +16,14 @@ export interface StaticCatalog {
   recipes: RecipeRow[];
 }
 
-export interface StaticDeal extends DealItem {
-  validFrom: string | null;
-  mapped: boolean;
-}
+/** One product of public/data/deals.json: the offer plus its recorded prices. */
+export type StaticDeal = DealRow;
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const LOCAL_ONLY = 'Táto funkcia je dostupná len v lokálnej verzii aplikácie (start.bat).';
 const OWN_KEY = 'jedlokos.ownRecipes';
 const FEEDBACK_KEY = 'jedlokos.feedback';
 const STALE_DAYS = 8;
-const PAGE = 48;
 
 const cache = new Map<string, Promise<unknown>>();
 function file<T>(name: string): Promise<T> {
@@ -78,19 +76,8 @@ function saveOwn(data: StaticCatalog, input: OwnRecipeInput, kind: RecipeKind): 
   return { name: result.recipe.name };
 }
 
-async function deals(params: URLSearchParams): Promise<{ items: DealItem[]; total: number; pageSize: number }> {
-  const all = await file<StaticDeal[]>('deals.json');
-  const q = norm(params.get('q') ?? '');
-  const store = params.get('store');
-  const day = today();
-  const offset = Math.max(0, Number(params.get('offset')) || 0);
-  const rows = all.filter((p) => (!p.validTo || p.validTo >= day)
-    && (!q || norm(`${p.name} ${p.brand ?? ''}`).includes(q))
-    && (!STORES.includes(store as Store) || p.store === store)
-    && (params.get('deals') !== '1' || p.dealPrice !== null)
-    && (params.get('mapped') !== '1' || p.mapped));
-  rows.sort((a, b) => Number(a.dealPrice === null) - Number(b.dealPrice === null) || Number(!a.mapped) - Number(!b.mapped) || a.name.localeCompare(b.name, 'sk'));
-  return { items: rows.slice(offset, offset + PAGE), total: rows.length, pageSize: PAGE };
+async function deals(params: URLSearchParams): Promise<DealsResponse> {
+  return dealBoard(await file<StaticDeal[]>('deals.json'), params, today(), norm);
 }
 
 /** Answers the app's API calls in the browser from the exported JSON files; used by the static (GitHub Pages) build. */

@@ -20,12 +20,24 @@ interface LidlData {
   title?: string;
   brand?: { name?: string };
   price?: LidlPrice;
+  /** Lidl Plus offers; the shape is not documented, so only a price number is read from it. */
+  lidlPlus?: unknown[];
   regionsPrices?: Record<string, { currentPrice?: LidlPrice }>;
   image?: string;
   canonicalUrl?: string;
   canonicalPath?: string;
   category?: string;
   keyfacts?: { analyticsCategory?: string };
+}
+
+/** First Lidl Plus price in the offer, read defensively: `{ price: 1.29 }` or `{ price: { price: 1.29 } }`. */
+function lidlPlusPrice(entries: unknown[] | undefined): number | null {
+  for (const entry of entries ?? []) {
+    const price = (entry as { price?: unknown })?.price;
+    const value = typeof price === 'number' ? price : (price as { price?: unknown } | undefined)?.price;
+    if (typeof value === 'number' && value > 0) return value;
+  }
+  return null;
 }
 
 function toProduct(data: LidlData, pageUrl: string): RawProduct | null {
@@ -44,6 +56,7 @@ function toProduct(data: LidlData, pageUrl: string): RawProduct | null {
     packText: pack?.text || (pack?.amount && pack.unit ? `${pack.amount} ${pack.unit}` : price.basePrice?.text) || null,
     price: old && old > price.price ? old : price.price,
     dealPrice: old && old > price.price ? price.price : null,
+    cardPrice: lidlPlusPrice(data.lidlPlus),
     validFrom: price.startDate ?? null,
     validTo: price.endDate ?? null,
     category: category || (pageUrl.includes('/c/store/') ? 'Ponuka v predajni' : null),

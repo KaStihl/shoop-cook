@@ -36,6 +36,8 @@ export interface Settings {
   cartMode: CartMode;
   dealMode: DealMode;
   dealWeight: number;
+  /** Version of the stored settings; version 2 stopped tying the plan to deals by default. */
+  version: number;
   /** Recipe sources the weekly plan is generated from. */
   origins: RecipeOrigin[];
 }
@@ -55,8 +57,9 @@ export const DEFAULT_SETTINGS: Settings = {
   pantry: ['sol', 'cierne-korenie', 'olej'],
   stores: ['kaufland', 'lidl', 'billa', 'tesco'],
   cartMode: 'split',
-  dealMode: 'prefer',
+  dealMode: 'off',
   dealWeight: 0.5,
+  version: 2,
   origins: ['own', 'billa', 'varecha', 'yummybox', 'web', 'rule'],
 };
 
@@ -179,6 +182,8 @@ export interface DealItem {
   packText: string | null;
   price: number;
   dealPrice: number | null;
+  /** Loyalty card price (Billa Clubkarta, Lidl Plus), when lower. */
+  cardPrice: number | null;
   unitPrice: number | null;
   validTo: string | null;
   category: string | null;

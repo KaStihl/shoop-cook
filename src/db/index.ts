@@ -71,6 +71,11 @@ function open(): Db {
   const sqlite = new DatabaseSync(file, { timeout: 10000 });
   sqlite.exec('PRAGMA journal_mode = WAL');
   sqlite.exec(DDL);
+  // Columns added after the first release; older databases get them here.
+  for (const table of ['products', 'price_history']) {
+    const columns = (sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    if (!columns.includes('card_price')) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN card_price REAL`);
+  }
 
   const client = {
     prepare: (query: string) => new Statement(sqlite.prepare(query)),

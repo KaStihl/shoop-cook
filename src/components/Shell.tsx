@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { IS_STATIC, api, dateSk } from '@/lib/client';
 import type { Freshness, MetaResponse } from '@/lib/types';
+import { Account } from './Account';
 
 const NAV = [
   { href: '/', label: 'Plán', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' },
@@ -38,7 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">J</span>
             JedloKôš
           </Link>
-          <nav className="hidden gap-1 sm:flex">
+          <nav className="ml-auto mr-2 hidden gap-1 sm:flex">
             {NAV.map((item) => (
               <Link key={item.href} href={item.href}
                 className={`rounded-lg px-3 py-2 text-sm font-medium ${pathname === item.href ? 'bg-brand-50 text-brand-700' : 'text-stone-600 hover:bg-stone-100'}`}>
@@ -46,6 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
+          <Account />
         </div>
       </header>
 

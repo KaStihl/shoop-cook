@@ -12,6 +12,10 @@ const DAY_IN = ['pondelok', 'utorok', 'stredu', 'štvrtok', 'piatok', 'sobotu', 
 /** "na obed", "na večeru" */
 const MEAL_ON: Record<MealType, string> = { breakfast: 'raňajky', snack: 'desiatu', lunch: 'obed', afternoon: 'olovrant', dinner: 'večeru' };
 
+/** Swapping a recipe away this many times makes it rarer in new plans, and then drops it ("Nechcem"). */
+const SWAPS_TO_AVOID = 2;
+const SWAPS_TO_BAN = 3;
+
 export default function PlanPage() {
   const [settings, setSettings, settingsReady] = useStored<Settings>('jedlokos.settings', DEFAULT_SETTINGS, sanitizeSettings);
   const [stored, setStored, planReady] = useStored<StoredPlan | null>('jedlokos.plan', null);
@@ -21,6 +25,10 @@ export default function PlanPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
+  /** How often each recipe (by id) was swapped away; synced with the other remembered choices. */
+  const [swaps, setSwaps] = useStored<Record<string, number>>('jedlokos.swaps', {});
+  /** A recipe just dropped for being swapped away too often, so the drop can be undone. */
+  const [dropped, setDropped] = useState<{ id: number; name: string } | null>(null);
 
   const loadRecipes = useCallback(() => api<RecipeListItem[]>('/api/recipes').then((list) => { setRecipes(list); return list; }).catch(() => [] as RecipeListItem[]), []);
   useEffect(() => { void loadRecipes(); }, [loadRecipes]);
@@ -48,7 +56,9 @@ export default function PlanPage() {
     const previous = stored ? slotsOf(stored) : undefined;
     setNotice(null);
     const plan = await request({
-      settings: clean, action: 'generate', slots: previous, avoid: previous?.filter((s) => !s.locked).map((s) => s.recipeId), seed: Date.now() % 2147483647,
+      settings: clean, action: 'generate', slots: previous, seed: Date.now() % 2147483647,
+      // Last plan's meals and recipes the user keeps swapping away come up less often.
+      avoid: [...new Set([...(previous?.filter((s) => !s.locked).map((s) => s.recipeId) ?? []), ...Object.entries(swaps).filter(([, n]) => n >= SWAPS_TO_AVOID).map(([id]) => Number(id))])],
     });
     if (plan) {
       const before = new Map(previous?.map((s) => [slotKey(s.day, s.meal), s.recipeId]));
@@ -72,6 +82,34 @@ export default function PlanPage() {
     const placed = plan?.slots.find((s) => s.day === slot.day && s.meal === slot.meal)?.recipeId;
     if (plan) setStored({ plan, locks: current.locks, seen: { ...current.seen, [key]: placed !== undefined && seen.includes(placed) ? [] : seen } });
     setPending(null);
+    if (plan) await remember(slot);
+  };
+
+  /** Counts a swap; the third swap of the same recipe drops it from future plans (it can be undone). */
+  const remember = async (slot: PlanSlot) => {
+    const count = (swaps[slot.recipeId] ?? 0) + 1;
+    setSwaps((prev) => ({ ...prev, [slot.recipeId]: (prev[slot.recipeId] ?? 0) + 1 }));
+    if (count < SWAPS_TO_BAN || slot.feedback !== 0) return;
+    try {
+      await api('/api/recipes/feedback', { method: 'POST', body: JSON.stringify({ id: slot.recipeId, value: -1 }) });
+      setDropped({ id: slot.recipeId, name: slot.name });
+      void loadRecipes();
+    } catch {
+      // Not dropping it is harmless; the count stays and the next swap tries again.
+    }
+  };
+
+  const undoDrop = async () => {
+    if (!dropped) return;
+    try {
+      await api('/api/recipes/feedback', { method: 'POST', body: JSON.stringify({ id: dropped.id, value: 0 }) });
+      setSwaps((prev) => { const next = { ...prev }; delete next[dropped.id]; return next; });
+      void loadRecipes();
+      setNotice(`${dropped.name} sa bude znova navrhovať.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nepodarilo sa vrátiť.');
+    }
+    setDropped(null);
   };
 
   /** Puts a chosen recipe into one meal, keeps everything else and lets the planner recompute portions and the cart. */
@@ -162,6 +200,13 @@ export default function PlanPage() {
           <div role="alert" className="card mb-4 border-red-200 bg-red-50 p-3 text-sm text-red-800 print:hidden">
             {error} <button type="button" className="ml-2 font-semibold underline" onClick={() => setError(null)}>Zavrieť</button>
           </div>
+        )}
+        {dropped && (
+          <p role="status" className="card mb-4 flex flex-wrap items-center gap-2 border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+            <span className="flex-1"><b>{dropped.name}</b> ste vymenili už {SWAPS_TO_BAN}×, preto sa už nebude navrhovať. Nájdete ho v Receptoch pod „Nechcem“.</span>
+            <button type="button" className="btn btn-ghost !py-1.5" onClick={() => void undoDrop()}>Vrátiť</button>
+            <button type="button" className="font-semibold underline" onClick={() => setDropped(null)}>OK</button>
+          </p>
         )}
         {notice && !error && <p role="status" className="card mb-4 border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 print:hidden">{notice}</p>}
         {!ready || (busy && !stored) ? (

@@ -27,6 +27,18 @@ export function useStored<T>(key: string, initial: T, revive?: (raw: unknown) =>
       localStorage.removeItem(key);
     }
     setReady(true);
+    // Another device's newer copy arrived through sync: show it.
+    const reload = (e: Event) => {
+      if (!(e as CustomEvent<string[]>).detail?.includes(key)) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) setValue(revive ? revive(JSON.parse(raw)) : (JSON.parse(raw) as T));
+      } catch {
+        // Keep what is shown.
+      }
+    };
+    window.addEventListener('jedlokos:synced', reload);
+    return () => window.removeEventListener('jedlokos:synced', reload);
     // `revive` is a stable module-level function at every call site, so it is not a dependency.
   }, [key]);
   const update = useCallback((next: T | ((prev: T) => T)) => {

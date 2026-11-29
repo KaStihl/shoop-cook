@@ -88,6 +88,8 @@ export default function RecipesPage() {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<RecipeKind | 'all'>('all');
   const [source, setSource] = useState('all');
+  /** Shows only recipes the user does not want (banned by hand or swapped away too often). */
+  const [unwanted, setUnwanted] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState<'none' | 'url' | 'own'>('none');
@@ -111,10 +113,10 @@ export default function RecipesPage() {
     const q = query.trim().toLowerCase();
     const rank = (r: RecipeListItem) => SOURCES.indexOf(r.source);
     return (recipes ?? [])
-      .filter((r) => (kind === 'all' || r.kind === kind) && (source === 'all' || r.source === source)
+      .filter((r) => (kind === 'all' || r.kind === kind) && (source === 'all' || r.source === source) && (!unwanted || r.feedback < 0)
         && (!q || r.name.toLowerCase().includes(q) || r.ingredients.some((i) => i.name.includes(q))))
       .sort((a, b) => b.feedback - a.feedback || rank(a) - rank(b) || a.name.localeCompare(b.name, 'sk'));
-  }, [recipes, query, kind, source]);
+  }, [recipes, query, kind, source, unwanted]);
 
   const submit = async (body: object, done: string) => {
     setSaving(true);
@@ -157,6 +159,15 @@ export default function RecipesPage() {
     try {
       await api('/api/recipes/feedback', { method: 'POST', body: JSON.stringify({ id: recipe.id, value }) });
       setRecipes((prev) => prev?.map((r) => (r.id === recipe.id ? { ...r, feedback: value } : r)) ?? prev);
+      // Wanting a recipe again also forgets how often it was swapped away, or the next swap would drop it at once.
+      if (value >= 0) {
+        try {
+          const swaps = JSON.parse(localStorage.getItem('jedlokos.swaps') ?? '{}') as Record<string, number>;
+          if (swaps[recipe.id]) { delete swaps[recipe.id]; localStorage.setItem('jedlokos.swaps', JSON.stringify(swaps)); }
+        } catch {
+          // Unreadable counts are simply left alone.
+        }
+      }
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : 'Hodnotenie sa nepodarilo uložiť.' });
     }
@@ -246,6 +257,9 @@ export default function RecipesPage() {
           <input className="input !w-full sm:!w-64" placeholder="Hľadať recept alebo surovinu…" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} aria-label="Hľadať recept" />
           <button type="button" className={`chip ${kind === 'all' ? 'chip-on' : ''}`} onClick={() => setKind('all')}>Všetky jedlá</button>
           {KINDS.map((k) => <button key={k} type="button" className={`chip ${kind === k ? 'chip-on' : ''}`} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}
+          <button type="button" aria-pressed={unwanted} className={`chip ${unwanted ? 'chip-on' : ''}`} onClick={() => setUnwanted(!unwanted)}>
+            Nechcem ({recipes?.filter((r) => r.feedback < 0).length ?? 0})
+          </button>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={`chip ${source === 'all' ? 'chip-on' : ''}`} onClick={() => setSource('all')}>Všetky zdroje ({recipes?.length ?? 0})</button>

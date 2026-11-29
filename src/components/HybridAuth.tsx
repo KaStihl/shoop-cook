@@ -16,7 +16,7 @@ export function useSession(): Session | null | undefined {
   return session;
 }
 
-export function SignIn() {
+export function SignIn({ note = 'Prihláste sa rovnakým účtom ako v HybridLogu. Pomocník pozná váš profil a ciele odtiaľ.' }: { note?: string }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function SignIn() {
   };
   return (
     <form className="grid gap-2" onSubmit={(e) => void submit(e)}>
-      <p className="text-stone-600">Prihláste sa rovnakým účtom ako v HybridLogu. Pomocník pozná váš profil a ciele odtiaľ.</p>
+      <p className="text-stone-600">{note}</p>
       <input className="input" type="email" autoComplete="email" placeholder="E-mail" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
       <input className="input" type="password" autoComplete="current-password" placeholder="Heslo" required value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Heslo" />
       <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Prihlasujem…' : 'Prihlásiť sa'}</button>

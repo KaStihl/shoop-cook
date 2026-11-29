@@ -39,6 +39,10 @@ jobs:
         run: npm run refresh
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Fill up dobruchut.sk recipes once (about half of the recipes read map to known ingredients; at 70 it stops asking the site)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: npm run recipes -- --source=dobruchut --target=70
       - run: npm run export
       - name: Build
         run: NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}" npm run build:static

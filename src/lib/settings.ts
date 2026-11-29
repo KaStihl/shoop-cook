@@ -38,6 +38,10 @@ export function sanitizeSettings(raw: unknown): Settings {
     dealWeight: clamp(s.dealWeight, 0, 1, d.dealWeight),
     version: d.version,
     // At least one source must stay on; an empty choice falls back to all of them.
-    origins: ((o) => (o.length ? o : [...d.origins]))(subset(s.origins, ORIGINS, d.origins)),
+    // Settings saved before dobruchut.sk existed get it switched on, like every source a new user starts with.
+    origins: ((o) => (o.length ? o : [...d.origins]))([
+      ...subset(s.origins, ORIGINS, d.origins),
+      ...(Number(s.version) < 3 && Array.isArray(s.origins) && !s.origins.includes('dobruchut') ? ['dobruchut' as const] : []),
+    ]),
   };
 }

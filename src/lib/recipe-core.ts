@@ -11,6 +11,7 @@ export function recipeOrigin(recipe: { source: string; steps: string[] }): Recip
   const link = recipe.steps.find((step) => step.startsWith('https://')) ?? '';
   if (/^https:\/\/(www\.)?billa\.sk\//.test(link)) return 'billa';
   if (/^https:\/\/([a-z]+\.)*varecha\.(pravda\.)?sk\//.test(link)) return 'varecha';
+  if (/^https:\/\/dobruchut\.(aktuality\.)?sk\//.test(link)) return 'dobruchut';
   if (/^https:\/\/(www\.)?yummybox\.sk\//.test(link)) return 'yummybox';
   return 'web';
 }

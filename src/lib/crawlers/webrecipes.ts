@@ -16,6 +16,22 @@ interface LdRecipe {
   nutrition?: { calories?: string | number };
 }
 
+/** Promotional half of a headline-style title ("Červená šošovica na karfiolovej ryži: Perfektný obed!"). */
+const PROMO = /fantastick|neodolat|obed|večer|hotov|minút|perfekt|bleskov|rýchl|sýt|jednoduch|tajomstv|každý|nikto|robím|zmizne|dokonal|za pár eur|\!/i;
+
+/** The dish out of a headline-style title: the half of "A: B" that is not the sales pitch. */
+export function dishName(title: string): string {
+  title = title.replace(/[\s,–-]*\(?(?:foto|video)recept\)?\s*$/i, '').trim();
+  // A whole story for a title ("Túto polievku robím každý víkend. Nikto si nevšimol…") names no dish: skipped.
+  if (/[.!?]\s+\p{Lu}/u.test(title) && PROMO.test(title)) return '';
+  const parts = title.split(/:\s+/);
+  if (parts.length !== 2) return title;
+  const [a, b] = parts.map((p) => p.trim().replace(/[!.]+$/, ''));
+  if (PROMO.test(parts[1]) && !PROMO.test(parts[0])) return a;
+  if (PROMO.test(parts[0]) && !PROMO.test(parts[1])) return b.charAt(0).toUpperCase() + b.slice(1);
+  return title;
+}
+
 function findRecipe(node: unknown): LdRecipe | null {
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -45,9 +61,10 @@ export function parseRecipePage(html: string, url: string, catalog: Catalog): Ex
   const recipe = ld as LdRecipe | null;
   if (!recipe?.recipeIngredient?.length) return 'stránka neobsahuje štruktúrovaný recept (schema.org Recipe)';
   const text = $('main').text() || $('body').text();
-  const name = (recipe.name || /Recept (.{3,90}?) bol vytvoren/.exec(text)?.[1] || $('.prose h2').first().text().split(' – ')[0] || $('h1').first().text())
+  const title = (recipe.name || /Recept (.{3,90}?) bol vytvoren/.exec(text)?.[1] || $('.prose h2').first().text().split(' – ')[0] || $('h1').first().text())
     .trim().replace(/^na\s+/i, '');
-  if (!name) return 'chýba názov receptu';
+  const name = dishName(title);
+  if (!name) return 'chýba názov receptu (titulok namiesto názvu jedla)';
   const declared = Math.max(1, parseInt(String([recipe.recipeYield].flat()[0] ?? ''), 10) || 4);
   const lines = recipe.recipeIngredient;
   // Some sites publish "1" as the yield of a family-size dish; amounts that large for one portion mean four portions.
@@ -102,6 +119,18 @@ export const RECIPE_SITES: Record<string, RecipeSite> = {
       { kind: 'main', path: '/recepty/chody/hlavne-jedla/{page}', link: /\/recepty\/[^"\/]+\/\d+-recept\.html/g },
       { kind: 'main', path: '/recepty/chody/polievky/{page}', link: /\/recepty\/[^"\/]+\/\d+-recept\.html/g },
       { kind: 'breakfast', path: '/recepty/chody/ranajky/{page}', link: /\/recepty\/[^"\/]+\/\d+-recept\.html/g },
+    ],
+  },
+  // robots.txt allows everything here (only /TSPD/ is closed, and only to Googlebot); listing page 0 equals page 1.
+  dobruchut: {
+    origin: 'https://dobruchut.aktuality.sk',
+    listings: [
+      { kind: 'main', path: '/recepty/2/maso-a-hydina/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
+      { kind: 'main', path: '/recepty/3/bezmasite-jedla/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
+      { kind: 'main', path: '/recepty/1/polievky/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
+      { kind: 'main', path: '/recepty/4/cestoviny-a-pizza/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
+      { kind: 'main', path: '/recepty/15/ryby/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
+      { kind: 'snack', path: '/recepty/5/salaty/{page}/', link: /https:\/\/dobruchut\.aktuality\.sk\/recept\/\d+\/[^"\/]+\//g },
     ],
   },
 };

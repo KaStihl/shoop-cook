@@ -6,13 +6,13 @@ import { STORES, type DealItem, type Store } from './types';
  */
 export type Verdict = 'real' | 'same' | 'up' | 'new';
 
-/** One recorded price: [date, shelf price, deal price or null]. Stored only when the price changed. */
-export type HistoryRow = [string, number, number | null];
+/** One recorded price: [date, shelf price, deal price or null, loyalty-card price or null]. Stored only when a price changed. */
+export type HistoryRow = [string, number, number | null, (number | null)?];
 
 export interface PricePoint { date: string; price: number }
 
 export interface DealTrend {
-  /** What a shopper pays now (deal price when there is one). */
+  /** What a shopper pays now: the deal price, else the loyalty-card price, else the shelf price. */
   now: number;
   /** Lowest price paid in the weeks before the current price started; null without history. */
   reference: number | null;
@@ -56,11 +56,13 @@ const shift = (date: string, days: number): string => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const paid = (row: HistoryRow): number => row[2] ?? row[1];
+const paid = (row: HistoryRow): number => row[2] ?? row[3] ?? row[1];
+/** The offer price: a deal for everyone, or one only with the store's card (Kaufland Card, Clubcard). */
+export const offerOf = (item: { dealPrice: number | null; cardPrice: number | null }): number | null => item.dealPrice ?? item.cardPrice;
 
-export function trendOf(history: HistoryRow[], price: number, dealPrice: number | null): DealTrend {
-  const now = dealPrice ?? price;
-  const stated = dealPrice !== null && price > 0 ? 1 - dealPrice / price : null;
+export function trendOf(history: HistoryRow[], price: number, offer: number | null): DealTrend {
+  const now = offer ?? price;
+  const stated = offer !== null && price > 0 ? 1 - offer / price : null;
   // The last price of each day, oldest first.
   const byDay = new Map<string, number>();
   for (const row of [...history].sort((a, b) => a[0].localeCompare(b[0]))) byDay.set(row[0].slice(0, 10), paid(row));
@@ -82,7 +84,7 @@ export function trendOf(history: HistoryRow[], price: number, dealPrice: number 
   return { now, reference, referenceDate, change, stated, verdict, points: days.map(([date, p]) => ({ date, price: p })) };
 }
 
-const isFake = (item: TrendItem): boolean => item.dealPrice !== null && (item.trend.verdict === 'same' || item.trend.verdict === 'up');
+const isFake = (item: TrendItem): boolean => offerOf(item) !== null && (item.trend.verdict === 'same' || item.trend.verdict === 'up');
 const mean = (values: number[]): number | null => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 
 /** Filters, summarises and pages the current offer; shared by the API route and the static (GitHub Pages) build. */
@@ -96,9 +98,9 @@ export function dealBoard(rows: DealRow[], params: URLSearchParams, day: string,
       && (!q || normalize(`${r.name} ${r.brand ?? ''}`).includes(q))
       && (!STORES.includes(store as Store) || r.store === store)
       && (params.get('mapped') !== '1' || r.mapped))
-    .map(({ history, validFrom: _from, mapped: _mapped, ...item }): TrendItem => ({ ...item, trend: trendOf(history, item.price, item.dealPrice) }));
+    .map(({ history, validFrom: _from, mapped: _mapped, ...item }): TrendItem => ({ ...item, trend: trendOf(history, item.price, offerOf(item)) }));
 
-  const deals = scoped.filter((i) => i.dealPrice !== null);
+  const deals = scoped.filter((i) => offerOf(i) !== null);
   const compared = deals.filter((i) => i.trend.change !== null);
   const summary: DealSummary = {
     deals: deals.length,

@@ -9,7 +9,7 @@ export function dealRows(): DealRow[] {
   const history = new Map<number, HistoryRow[]>();
   for (const h of db.select().from(schema.priceHistory).all()) {
     const list = history.get(h.productId) ?? [];
-    list.push([h.recordedAt.slice(0, 10), h.price, h.dealPrice]);
+    list.push(h.cardPrice === null ? [h.recordedAt.slice(0, 10), h.price, h.dealPrice] : [h.recordedAt.slice(0, 10), h.price, h.dealPrice, h.cardPrice]);
     history.set(h.productId, list);
   }
   return db.select({

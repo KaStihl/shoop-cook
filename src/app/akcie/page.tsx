@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { api, dateSk, eur } from '@/lib/client';
-import { DEAL_VIEWS, type DealSummary, type DealTrend, type DealView, type DealsResponse, type TrendItem } from '@/lib/price-trend';
+import { DEAL_VIEWS, offerOf, type DealSummary, type DealTrend, type DealView, type DealsResponse, type TrendItem } from '@/lib/price-trend';
 import { STORES, STORE_LABEL, type Store } from '@/lib/types';
 
 const STORE_STYLE: Record<Store, string> = { kaufland: 'bg-red-50 text-red-700', lidl: 'bg-blue-50 text-blue-700', billa: 'bg-yellow-50 text-yellow-800', tesco: 'bg-sky-50 text-sky-800' };
 
 /** Label, badge style and chart colour of a product's real price move. */
 function verdictOf(item: TrendItem): { label: string; badge: string; color: string; text: string } {
-  const deal = item.dealPrice !== null;
+  const deal = offerOf(item) !== null;
   switch (item.trend.verdict) {
     case 'real': return { label: deal ? 'Skutočná zľava' : 'Zlacnelo', badge: 'bg-emerald-50 text-emerald-800', color: '#059669', text: 'text-emerald-700' };
     case 'up': return { label: deal ? 'Falošná akcia' : 'Zdraželo', badge: 'bg-red-50 text-red-700', color: '#dc2626', text: 'text-red-700' };
@@ -17,6 +17,8 @@ function verdictOf(item: TrendItem): { label: string; badge: string; color: stri
     default: return { label: 'Bez histórie', badge: 'bg-stone-100 text-stone-600', color: '#a8a29e', text: 'text-stone-500' };
   }
 }
+
+const CARD: Record<Store, string> = { kaufland: 'Kaufland Card', lidl: 'Lidl Plus', billa: 'Clubkarta', tesco: 'Clubcard' };
 
 const pct = (value: number): string => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(Math.round(value * 100))} %`;
 const shortDate = (iso: string): string => { const [, m, d] = iso.split('-'); return `${Number(d)}. ${Number(m)}.`; };
@@ -70,11 +72,11 @@ function DealCard({ item }: { item: TrendItem }) {
       <div className="mt-auto pt-2">
         <p className="flex items-baseline justify-between gap-2">
           <span className="text-2xl font-bold tracking-tight">{eur(trend.now)}</span>
-          {item.dealPrice !== null && <span className="text-xs text-stone-400 line-through">{eur(item.price)}</span>}
+          {offerOf(item) !== null && <span className="text-xs text-stone-400 line-through">{eur(item.price)}</span>}
         </p>
-        {item.cardPrice !== null && (
-          <p className="text-xs font-semibold text-violet-700">S kartou {item.store === 'lidl' ? 'Lidl Plus' : item.store === 'billa' ? 'Clubkarta' : ''}: {eur(item.cardPrice)}</p>
-        )}
+        {item.cardPrice !== null && (item.dealPrice === null
+          ? <p className="text-xs font-semibold text-violet-700">Len s kartou {CARD[item.store]}, bez nej {eur(item.price)}</p>
+          : <p className="text-xs font-semibold text-violet-700">S kartou {CARD[item.store]}: {eur(item.cardPrice)}</p>)}
         {trend.stated !== null && <p className="text-xs text-stone-500">Uvádzaná zľava {pct(-trend.stated)}</p>}
         <p className={`text-xs font-semibold ${verdict.text}`}>
           {trend.change === null || trend.reference === null

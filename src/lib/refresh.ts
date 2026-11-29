@@ -4,6 +4,7 @@ import { classifyUnmapped } from './classify';
 import { BlockedError } from './crawlers/http';
 import { crawlBilla } from './crawlers/billa';
 import { crawlKaufland } from './crawlers/kaufland';
+import { crawlLeaflets } from './crawlers/akcneletaky';
 import { crawlLidl } from './crawlers/lidl';
 import { upsertProducts, type RawProduct } from './ingest';
 import { refreshNutrition } from './nutrition';
@@ -19,9 +20,19 @@ const holder = globalThis as typeof globalThis & { __jedlokosRefresh?: RefreshSt
 export const refreshState: RefreshState = (holder.__jedlokosRefresh ??= { running: false, startedAt: null, lines: [] });
 
 const CRAWLERS: Record<Store, (log: (line: string) => void) => Promise<RawProduct[]>> = {
-  kaufland: crawlKaufland, lidl: crawlLidl,
+  // Kaufland's and Tesco's own sites answer robots with a challenge, so their leaflet items come from akcneletaky.sk.
+  kaufland: async (log) => {
+    try {
+      return await crawlKaufland(log);
+    } catch (error) {
+      if (!(error instanceof BlockedError)) throw error;
+      log('kaufland.sk blokuje robotov, letákové akcie beriem z kaufland.akcneletaky.sk');
+      return crawlLeaflets('kaufland', log);
+    }
+  },
+  lidl: crawlLidl,
   billa: crawlBilla,
-  tesco: async () => { throw new BlockedError('Tesco blokuje automatický prístup (ochrana proti robotom).'); },
+  tesco: (log) => crawlLeaflets('tesco', log),
 };
 
 /** Incremental refresh: crawl each store, upsert, then map unmapped products and refresh nutrition. */
